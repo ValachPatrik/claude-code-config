@@ -487,6 +487,8 @@ class State(unittest.TestCase):
         self.home = tempfile.mkdtemp()
         os.environ["HEAVY_QUEUE_HOME"] = self.home
         self.addCleanup(os.environ.pop, "HEAVY_QUEUE_HOME", None)
+        os.environ["HEAVY_QUEUE_TOTAL_MB"] = str(16 * GB)
+        self.addCleanup(os.environ.pop, "HEAVY_QUEUE_TOTAL_MB", None)
         self.addCleanup(setattr, q, "budget_view", q.budget_view)
         q.budget_view = lambda path, now: (rows_with_outside(1024), 1, now)
 
