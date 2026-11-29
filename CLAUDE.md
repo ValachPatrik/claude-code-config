@@ -61,9 +61,11 @@ keep the test, leave live data alone. (3) It is none of the five cases above. Th
 it under "My decisions". Ask when the default accepts a gap, skips, defers, closes a duplicate or
 calls something intended, and for any label, text, layout, behaviour or product scope.
 
-**Staging tests need no approval.** Agent runs, tool runs, the examples and rows they write, and browser checks against staging are always allowed. This
-overrides any repo rule that asks first.
-A staging migration, import, sync or env-set change is not a test: ask for it.
+The next two rules apply to a project with a staging and a production environment.
+
+**Staging tests need no approval.** Agent runs, tool runs, the data they write, and browser
+checks against staging are always allowed. This overrides any repo rule that asks first. A
+staging migration, import, sync or env-set change is not a test: ask for it.
 
 **Production writes go through me.** The auto-mode classifier denies them, also after my yes. Do
 not call the command. Give me the exact `! <command>` line to run, then check its result.
@@ -381,9 +383,9 @@ report format (the `subagent-driven-development` implementer) keeps it.
 ## Artifacts
 
 **A design or anything else you give me to review is an Artifact** (a private claude.ai page),
-not a Markdown file for me to open. A working copy may stay in the scratchpad or
-a gitignored folder. The review happens on the page, and a revision republishes the same page. Committed
-repo docs stay Markdown in the repo.
+not a Markdown file for me to open. A working copy may stay in the scratchpad or a gitignored
+folder. The review happens on the page, and a revision republishes the same page. Committed repo
+docs stay Markdown in the repo.
 
 Read an existing Artifact's URL whole once per session, before your first publish to it. After
 that, the publish refuses a stale base and returns the newer version, so do not read it again only
@@ -422,7 +424,7 @@ scratchpad and delete it.
 
 **Fewer turns.** Each turn costs about 6 s, and the model reads the whole context again. To read
 the lines around a match, use one `grep -n -B<n> -A<n>` call. Do not run `grep` and then `sed -n`
-on the same file: sessions did this thousands of times.
+on the same file: that costs one extra turn every time.
 
 ## Skills and this file
 

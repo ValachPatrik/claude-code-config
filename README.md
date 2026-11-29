@@ -1,4 +1,4 @@
-# claude-config
+# claude-code-config
 
 My global setup for [Claude Code](https://docs.claude.com/en/docs/claude-code): the
 instructions, skills, hooks and plugin patches that I use every day for agent-driven software
@@ -107,9 +107,9 @@ A sample project note is in [`examples/project-notes/example.md`](examples/proje
 Nothing here installs itself. Copy what you want:
 
 ```bash
-git clone https://github.com/<you>/claude-config ~/src/claude-config
-cp -r ~/src/claude-config/skills/verifying-work ~/.claude/skills/
-cp ~/src/claude-config/hooks/env_read_guard.py ~/.claude/hooks/
+git clone https://github.com/ValachPatrik/claude-code-config ~/src/claude-code-config
+cp -r ~/src/claude-code-config/skills/verifying-work ~/.claude/skills/
+cp ~/src/claude-code-config/hooks/env_read_guard.py ~/.claude/hooks/
 ```
 
 Then add the matching hook entry from `settings.example.json` to `~/.claude/settings.json`.
