@@ -1,0 +1,89 @@
+# plugin: mattpocock-skills@claude-plugins-official
+--- skills/engineering/setup-matt-pocock-skills/SKILL.md
++++ skills/engineering/setup-matt-pocock-skills/SKILL.md
+@@ -24,7 +24,8 @@
+ - `AGENTS.md` and `CLAUDE.md` at the repo root: does either exist? Is there already an `## Agent skills` section in either?
+ - `GLOSSARY.md` and `GLOSSARY-MAP.md` at the repo root
+ - `docs/adr/` and any `src/*/docs/adr/` directories
+-- `docs/agents/`: does this skill's prior output already exist?
++- `docs/agents/`, `_local/agents/`, `.agents/`: does this skill's prior output already exist, and where?
++- `.gitignore`: which paths this repo already treats as local-only (e.g. `_local/`, `.scratch/`, `AGENTS.md`). This decides where the agent docs go — see "Where the docs go" below.
+ - `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
+ - Is the `triage` skill installed? (a `triage` skill folder alongside this one, or `triage` in your available skills.) This decides whether Section B runs at all.
+ - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
+@@ -46,7 +47,7 @@
+ - **Local markdown**: issues live as files under `.scratch/<feature>/` in this repo (good for solo projects or repos without a remote)
+ - **Other** (Jira, Linear, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
+ 
+-Record the choice in `docs/agents/issue-tracker.md`. The GitHub and GitLab templates carry a "PRs as a request surface" flag, defaulted **off**. Leave it off and don't raise it: a user who wants external PRs in the triage queue can flip the flag in the file later.
++Record the choice in `<agent-docs>/issue-tracker.md`. The GitHub and GitLab templates carry a "PRs as a request surface" flag, defaulted **off**. Leave it off and don't raise it: a user who wants external PRs in the triage queue can flip the flag in the file later.
+ 
+ **Section B: Triage label vocabulary.** Skip this section entirely if the `triage` skill isn't installed (exploration told you), since an uninstalled skill needs no labels.
+ 
+@@ -65,15 +66,30 @@
+ Show the user a draft of:
+ 
+ - The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
+-- The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md` (the last only when `triage` is installed)
++- The contents of `<agent-docs>/issue-tracker.md`, `<agent-docs>/domain.md`, and `<agent-docs>/triage-labels.md` (the last only when `triage` is installed)
+ 
+ Let them edit before writing.
+ 
+ ### 4. Write
+ 
++**Where the docs go (`<agent-docs>`):**
++
++Agent config is personal tooling, not repo documentation. Keep it out of git unless the user says
++otherwise. Pick, in order:
++
++1. An agent-docs directory that already exists in this repo — reuse it.
++2. A subdirectory of a path this repo already gitignores (`_local/agents/`, `.scratch/agents/`).
++3. `docs/agents/`, only when the user wants it committed.
++
++Never add a new entry to `.gitignore` to make option 2 work; if no ignored path exists, ask.
++The `### Issue tracker` / `### Domain docs` pointers must cite the real path you chose — every
++downstream skill resolves the docs through those pointers, not through a fixed location.
++
+ **Pick the file to edit:**
+ 
+-- If `CLAUDE.md` exists, edit it.
++- If the repo gitignores `AGENTS.md` (or `CLAUDE.md`), edit that one — it is the repo's designated
++  local-only slot, and it keeps personal config out of a shared, committed file.
++- Else if `CLAUDE.md` exists, edit it.
+ - Else if `AGENTS.md` exists, edit it.
+ - If neither exists, ask the user which one to create; don't pick for them.
+ 
+@@ -88,18 +104,18 @@
+ 
+ ### Issue tracker
+ 
+-[one-line summary of where issues are tracked]. See `docs/agents/issue-tracker.md`.
++[one-line summary of where issues are tracked]. See `<agent-docs>/issue-tracker.md`.
+ 
+ ### Triage labels
+ 
+-[one-line summary of the label vocabulary]. See `docs/agents/triage-labels.md`.
++[one-line summary of the label vocabulary]. See `<agent-docs>/triage-labels.md`.
+ 
+ ### Domain docs
+ 
+-[one-line summary of layout: "single-context" or "multi-context"]. See `docs/agents/domain.md`.
++[one-line summary of layout: "single-context" or "multi-context"]. See `<agent-docs>/domain.md`.
+ ```
+ 
+-Include the `### Triage labels` sub-block, and write `docs/agents/triage-labels.md`, only when `triage` is installed and Section B ran. When it isn't, both are omitted.
++Include the `### Triage labels` sub-block, and write `<agent-docs>/triage-labels.md`, only when `triage` is installed and Section B ran. When it isn't, both are omitted.
+ 
+ When Section B ran on GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`).
+ 
+@@ -111,8 +127,8 @@
+ - [triage-labels.md](./triage-labels.md): label mapping (only if `triage` is installed)
+ - [domain.md](./domain.md): domain doc consumer rules + layout
+ 
+-For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
++For "other" issue trackers, write `<agent-docs>/issue-tracker.md` from scratch using the user's description.
+ 
+ ### 5. Done
+ 
+-Tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
++Tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `<agent-docs>/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

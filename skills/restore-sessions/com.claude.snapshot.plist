@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd does not expand $HOME: replace YOUR_USER with your user name before you install. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.claude.snapshot</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>-I</string>
+    <string>/Users/YOUR_USER/.claude/skills/restore-sessions/claude-snapshot.py</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>120</integer>
+  <key>StandardOutPath</key><string>/Users/YOUR_USER/.claude/restore/snapshot.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOUR_USER/.claude/restore/snapshot.log</string>
+</dict>
+</plist>

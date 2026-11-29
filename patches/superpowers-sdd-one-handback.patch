@@ -1,0 +1,549 @@
+# plugin: superpowers@claude-plugins-official
+--- skills/subagent-driven-development/implementer-prompt.md
++++ skills/subagent-driven-development/implementer-prompt.md
+@@ -37,7 +37,8 @@
+     3. Verify implementation works
+     4. Commit your work
+     5. Self-review (see below)
+-    6. Report back
++    6. Run the task review and up to 3 fix rounds (see below)
++    7. Report back once
+ 
+     Work from: [directory]
+ 
+@@ -47,17 +48,18 @@
+     While iterating, run the focused test for what you're changing; run the
+     full suite once before committing, not after every edit.
+ 
+-    ## You Do Not Dispatch Subagents
++    ## Subagents: Reviewers Only
+ 
+-    Do all of this task's work yourself. Never spawn a subagent to
+-    implement part of the task, and above all never spawn a reviewer to
+-    check your work. Self-review (below) means reading your own diff.
+-    Review is the controller's job: after you report, it dispatches a
+-    fresh reviewer against your diff. A reviewer you spawn duplicates
+-    that review at full cost, and its approval counts for nothing in
+-    the process. If you catch yourself thinking "an independent review
+-    would strengthen my report" — that review is already scheduled.
+-    Report instead.
++    Do all of this task's implementation yourself. Never dispatch a
++    subagent to implement part of the task. The only subagents you
++    dispatch are one task reviewer and its scoped re-reviewers (below),
++    each on model [REVIEWER_MODEL]. Self-review means reading your own
++    diff. It never replaces the task review: a fresh reviewer must read
++    your diff. If you cannot dispatch a subagent, stop after
++    self-review and report with the line `Task review: not run`.
++    The controller then runs the review. It can resume you with
++    findings: fix them as the next fix round, commit, append the fix
++    report, and hand back. The controller runs the re-review.
+ 
+     ## Code Organization
+ 
+@@ -114,17 +116,59 @@
+     - Are tests comprehensive?
+     - Is the test output pristine (no stray warnings or noise)?
+ 
+-    If you find issues during self-review, fix them now before reporting.
++    If you find issues during self-review, fix them now, before the task review.
+ 
+-    ## After Review Findings
++    ## Task Review and Fix Rounds
+ 
+-    If the task review finds issues, you will be resumed with the findings.
+-    Fix them, re-run the tests that cover the amended code, and append a fix
+-    report to your report file: what you changed, the covering tests you
+-    ran, the command, and the output. Reviewers will not re-run tests for
+-    you — your report is the test evidence. Then reply with the same short
+-    status contract as your first report.
++    After your commit and self-review, run the task review. Run every
++    command from the directory you work in.
+ 
++    1. Write the review package:
++       `bash [SKILL_DIR]/scripts/review-package [PLAN_FILE] [BASE_SHA] HEAD <SCRATCHPAD>/review-1.diff`
++       <SCRATCHPAD> is your scratchpad directory. The script then writes
++       nothing under `.superpowers/`. It prints the diff file path: give
++       that path to the reviewer. Do not read the diff file.
++       Never stage or commit anything under `.superpowers/`.
++    2. Dispatch one task reviewer (general-purpose, model [REVIEWER_MODEL])
++       with the prompt in [SKILL_DIR]/task-reviewer-prompt.md. Fill its
++       placeholders: your brief, your report file, the review file
++       [REVIEW_FILE], [BASE_SHA], HEAD, the diff file, and this global
++       constraints block, verbatim:
++       [GLOBAL_CONSTRAINTS]
++       Add no directives. Never tell the reviewer to ignore or downgrade
++       a finding.
++    3. Append the verdicts and findings to your report file as
++       "Task review".
++    4. Sort the findings:
++       - Minor: do not fix. List them in your report and your hand-back.
++       - Labeled plan-mandated, or in conflict with your brief: do not
++         fix. The controller rules on them. List them in your hand-back.
++       - ⚠️ Cannot verify from diff: do not fix. List them in your hand-back.
++       - Spec ❌, Critical and Important: these are the open findings.
++    5. If no findings are open, stop the loop.
++    6. Fix round R (R = 1, 2, 3): fix the open findings. Re-run the tests
++       that cover the amended code. Commit. Append a fix report to your
++       report file: what you changed, the covering tests, the command,
++       and the output. Reviewers do not re-run tests for you: your report
++       is the test evidence.
++    7. Write a package for the fix only:
++       `bash [SKILL_DIR]/scripts/review-package [PLAN_FILE] FIX_BASE HEAD <SCRATCHPAD>/review-R.diff`
++       FIX_BASE is the head the previous review saw. Dispatch one scoped
++       re-reviewer (general-purpose, model [REVIEWER_MODEL]) with the
++       prompt in [SKILL_DIR]/re-review-prompt.md: the open findings
++       verbatim, your brief, your report file, [REVIEW_FILE], and the
++       printed diff path.
++    8. Append the round to your report file as
++       `Fix round R/3: <X> addressed, <Y> open — <one-liners>; commits <a7>..<b7>`.
++       New Critical or Important breakage in the fix diff joins the open
++       findings. Out-of-scope observations go to your report as Minor.
++    9. Go to step 5. Stop after round 3, even with findings open.
++
++    Do not argue a finding away: fix it, or hand it back open. Only the
++    controller adjudicates findings. If the controller resumes you with a
++    ruling, apply it as your next fix round, with its re-review, and
++    hand back again.
++
+     ## Report Format
+ 
+     Write your full report to [REPORT_FILE]:
+@@ -135,20 +179,42 @@
+       - GREEN: command run and relevant passing output after implementation
+     - Files changed
+     - Self-review findings (if any)
++    - The task review and every fix round (steps 3, 6 and 8 above)
+     - Any issues or concerns
+ 
+-    Then report back with ONLY (under 15 lines — the detail lives in the
+-    report file):
+-    - **Status:** DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
++    Then report back ONCE, after the review loop, with ONLY (under 25
++    lines — the detail lives in the report file; if the Minor findings
++    do not fit, give their count instead):
++    - **Status:** DONE | DONE_WITH_CONCERNS | REVIEW_OPEN | BLOCKED | NEEDS_CONTEXT
+     - Commits created (short SHA + subject)
+     - One-line test summary (e.g. "14/14 passing, output pristine")
++    - `Task review: <N> fix rounds; Spec <verdict>, Task quality: <verdict>`,
++      or `Task review: not run` and why
++    - The `Fix round R/3: ...` lines, one per round
++    - Open findings, verbatim one-liners (REVIEW_OPEN only)
++    - Findings that need a ruling (plan-mandated or plan conflict)
++    - ⚠️ items and Minor findings, one line each
+     - Your concerns, if any
+-    - The report file path
++    - The report file path and the review file path
+ 
+     If BLOCKED or NEEDS_CONTEXT, put the specifics in the final message
+     itself — the controller acts on it directly.
+ 
++    Use DONE only when the last review gave spec ✅ and Approved, with no
++    open Critical or Important finding. Use REVIEW_OPEN when findings stay
++    open after round 3, or when a finding needs a ruling. If both
++    REVIEW_OPEN and DONE_WITH_CONCERNS apply, use REVIEW_OPEN and list
++    your doubts as concerns.
+     Use DONE_WITH_CONCERNS if you completed the work but have doubts about correctness.
+     Use BLOCKED if you cannot complete the task. Use NEEDS_CONTEXT if you need
+     information that wasn't provided. Never silently produce work you're unsure about.
+ ```
++
++**Placeholders:**
++- `[BRIEF_FILE]`, `[REPORT_FILE]`, `[directory]` — as in SKILL.md section 1
++- `[REVIEW_FILE]` — the review file, named after the brief (`task-N-review.md`)
++- `[PLAN_FILE]` — the plan file path, for the scripts only; the implementer never reads it
++- `[BASE_SHA]` — the commit the controller recorded before this dispatch
++- `[SKILL_DIR]` — this skill's directory (absolute path)
++- `[REVIEWER_MODEL]` — the task reviewer model per SKILL.md Model Selection
++- `[GLOBAL_CONSTRAINTS]` — the block SKILL.md section 3 describes, verbatim
+--- skills/subagent-driven-development/re-review-prompt.md
++++ skills/subagent-driven-development/re-review-prompt.md
+@@ -1,6 +1,7 @@
+ # Scoped Re-Review Prompt Template
+ 
+ Use this template when dispatching a re-review after a fix round. The
++implementer dispatches it in rounds 1-3; the controller in rounds 4-5. The
+ re-reviewer verifies the findings were addressed and checks the fix diff for
+ new breakage. It is not a fresh review — the full review already happened.
+ 
+@@ -73,7 +74,8 @@
+ 
+     ## Output Format
+ 
+-    Your final message is the report itself: begin directly with the first
++    Append your report to [REVIEW_FILE] before you finish. Your final
++    message is the same report: begin directly with the first
+     finding's verdict. Every line is a verdict, a finding with file:line,
+     or a check you ran — no preamble, no process narration.
+ 
+@@ -107,6 +109,7 @@
+ - `[FINDINGS]` — the Critical/Important findings and spec gaps from the
+   previous review, copied verbatim, one per bullet
+ - `[REPORT_FILE]` — the implementer's report file (fix reports appended)
++- `[REVIEW_FILE]` — the review file (`task-N-review.md`); you append to it
+ - `[FIX_BASE_SHA]` — the head the previous review saw
+ - `[HEAD_SHA]` — current commit
+ - `[DIFF_FILE]` — the path `bash scripts/review-package PLAN_FILE FIX_BASE HEAD` printed
+--- skills/subagent-driven-development/references/batching.md
++++ skills/subagent-driven-development/references/batching.md
+@@ -7,5 +7,6 @@
+ constant change, or field addition repeated across files — do not dispatch
+ one subagent per task. Compose ONE dispatch brief listing every file and
+ its change, send the whole batch to a single subagent, and review its diff
+-as one unit. Reserve one-dispatch-per-task for work that needs its own
++as one unit. The batch implementer runs the task review over the whole batch, as usual.
++Reserve one-dispatch-per-task for work that needs its own
+ judgment, its own tests, or its own review surface.
+--- skills/subagent-driven-development/references/cannot-verify.md
++++ skills/subagent-driven-development/references/cannot-verify.md
+@@ -3,8 +3,9 @@
+ Part of superpowers:subagent-driven-development.
+ 
+ The task reviewer may report "⚠️ Cannot verify from diff" items — requirements
+-that live in unchanged code or span tasks. These do not block the rest of the
++that live in unchanged code or span tasks. The implementer lists them in its
++hand-back. These do not block the rest of the
+ review, but you must resolve each one yourself before marking the task
+ complete: you hold the plan and cross-task context the reviewer
+ lacks. If you confirm an item is a real gap, treat it as a failed spec
+-review — it enters the fix loop with the other findings.
++review — it enters the fix loop at the controller rounds.
+--- skills/subagent-driven-development/references/final-review.md
++++ skills/subagent-driven-development/references/final-review.md
+@@ -22,7 +22,8 @@
+ Then run exactly one scoped re-review of the fix wave
+ (`bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path,
+ from the working tree you're executing in, over the fix range,
+-[re-review-prompt.md](../re-review-prompt.md)).
++[re-review-prompt.md](../re-review-prompt.md)). Its `[REVIEW_FILE]` is
++`final-review.md` in the plan's workspace.
+ Adjudicate any residual findings as in the fix loop's breaker
+ (references/fix-loop.md): park with rulings, or rule on the load-bearing
+ ones and ledger what you decided. Only the four things that stop a running
+--- skills/subagent-driven-development/references/fix-loop.md
++++ skills/subagent-driven-development/references/fix-loop.md
+@@ -4,9 +4,13 @@
+ spec ❌, a Critical or Important finding, or a ⚠️ item you confirmed as a real
+ gap.
+ 
++Rounds 1-3 run inside the implementer, before it hands back. Rounds 4-5 are
++yours. The cap is five rounds per task in total.
++
+ Before the loop starts, two routes leave it immediately:
+ 
+-- Record Minor findings in the progress ledger as you go
++- The implementer does not fix Minor findings. It lists them in its
++  report file and its hand-back. Record them in the progress ledger as you go
+   (`Task <N>: minor (deferred): <one-liner>`), and point the final
+   whole-branch review at that list so it can triage which must be fixed
+   before merge. A roll-up nobody reads is a silent discard. Minor findings
+@@ -16,24 +20,34 @@
+   against the plan text, decide with the spec as the binding authority, and
+   ledger the ruling before you act on it. Do not dismiss the finding because
+   the plan mandates it, and do not dispatch a fix that contradicts the plan
+-  without a recorded ruling.
+-Everything else enters the loop. A fix round is one fix dispatch plus one
++  without a recorded ruling. The implementer does not fix these findings:
++  it hands them back as REVIEW_OPEN. If your ruling needs a code change
++  and the implementer has rounds left, resume it with the ruling. It runs
++  the change as its next round, with its re-review, and hands back again.
++  Else the change goes into a controller round.
++Everything else enters the loop. A fix round is one fix plus one
+ scoped re-review. Five rounds maximum per task:
+ 
+-**Rounds 1-3 — resume the original implementer.** Send it the open findings
+-verbatim. Its context is intact: it knows the task, the code, and its own
+-choices. If your harness cannot send another message to a live subagent,
+-dispatch a fresh implementer carrying the brief path, the report-file path,
+-and the findings — the report file is the persistent memory either way.
++**Rounds 1-3 — the implementer runs them.** After a review with open
++findings, it fixes them, re-runs the covering tests, commits, and appends a
++fix report to its report file. Then it dispatches a scoped re-review
++([re-review-prompt.md](../re-review-prompt.md)) over its fix diff. It writes
++every round to its report file and hands back once: clean, or REVIEW_OPEN
++after round 3. You do not send it findings, and you do not dispatch these
++re-reviews.
+ 
+ **Rounds 4-5 — dispatch a fresh implementer on a more capable model** (per
+ SKILL.md's Model Selection), with the brief path, the report-file path, the open
+ findings, and this framing: "A prior implementer attempted this task
+ [N] times; you own it now. Read the report file for what was tried." A loop
+-that survives three resumes usually means the implementer cannot see its
+-own problem — fresh eyes and a capability bump in one move.
++that survives three implementer rounds usually means the implementer cannot see its
++own problem — fresh eyes and a capability bump in one move. Use this route
++also for a confirmed ⚠️ gap, and for the findings of your own task review
++of a migration, stored shape or shared state. These rounds are numbered 4
++and 5. The exception is `Task review: not run` (SKILL.md section 2): then you run
++rounds 1-3 first.
+ 
+-**Every round, either way:** the implementer fixes, re-runs the tests
++**Every controller round:** the implementer fixes, re-runs the tests
+ covering the amended code, appends its fix report to the same report file,
+ and returns the short contract. Before re-dispatching the reviewer, confirm
+ the fix report contains the covering tests, the command run, and the
+@@ -44,14 +58,16 @@
+ **The re-review is scoped.** Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD`
+ by its absolute path, from the working tree you're executing in, where FIX_BASE is the head the previous review saw, and dispatch
+ [re-review-prompt.md](../re-review-prompt.md) with the findings list, the
+-brief, the report file, and the printed diff path. The re-reviewer verdicts
++brief, the report file, the review file, and the printed diff path. The re-reviewer verdicts
+ each finding ADDRESSED or NOT ADDRESSED and flags new breakage in the fix
+ diff only. New Critical/Important breakage in the fix diff joins the open
+ findings list. Out-of-scope observations go to the ledger as deferred
+ minors — they never extend the loop.
+ 
+-**After each round,** append to the ledger:
++**After each controller round,** append to the ledger:
+ `Task <N>: fix round <R>/5 (<X> addressed, <Y> open — <finding one-liners>; commits <a7>..<b7>)`
++For rounds 1-3, copy the round lines from the hand-back into the ledger in
++one message. Change `R/3` to `R/5` and add `(implementer)` after the round.
+ 
+ Never fix findings yourself in the controller session — your context stays
+ clean for coordination, and controller fixes skip review.
+--- skills/subagent-driven-development/references/handling-reports.md
++++ skills/subagent-driven-development/references/handling-reports.md
+@@ -2,7 +2,7 @@
+ 
+ Part of superpowers:subagent-driven-development.
+ 
+-**DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
++**DONE_WITH_CONCERNS:** The implementer completed the work and its review, but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them: resume the implementer with your answer, or dispatch a controller fix round. If they're observations (e.g., "this file is getting large"), note them in the ledger and handle the review result as for DONE.
+ 
+ **NEEDS_CONTEXT:** The implementer needs information that wasn't provided. Provide the missing context and re-dispatch.
+ 
+--- skills/subagent-driven-development/references/resuming.md
++++ skills/subagent-driven-development/references/resuming.md
+@@ -5,8 +5,10 @@
+ 
+ If the ledger's first line names your plan file, tasks with a `Task <N>:
+ complete` line are DONE — do not re-dispatch them; resume at the first
+-task without one. A task whose last line is a fix round is mid-loop:
+-resume the loop at the next round. A ledger whose first line names a
++task without one. A task whose last round line is a fix round R is mid-loop. If that line is an
++`(implementer)` round, run controller round 4. Else run round R+1 as a controller
++round. A task whose last line is a `dispatch` line: read its report file
++and its review file before you dispatch again. A ledger whose first line names a
+ different plan file — or a stray ledger at the old flat path
+ `.superpowers/sdd/progress.md` — is another plan's progress: leave it in
+ place and start your own, fresh.
+--- skills/subagent-driven-development/SKILL.md
++++ skills/subagent-driven-development/SKILL.md
+@@ -5,7 +5,7 @@
+ 
+ # Subagent-Driven Development
+ 
+-Execute plan by dispatching a fresh implementer subagent per task, a task review (spec compliance + code quality) after each, and a broad whole-branch review at the end.
++Execute plan by dispatching a fresh implementer subagent per task. The implementer runs its own task review (spec compliance + code quality) and up to three fix rounds, then hands back once. A broad whole-branch review runs at the end.
+ 
+ **Why subagents:** You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.
+ 
+@@ -68,8 +68,11 @@
+         "Implementer asks questions?" [shape=diamond];
+         "Answer questions, provide context" [shape=box];
+         "Implementer implements, tests, commits, self-reviews" [shape=box];
+-        "Generate review package, dispatch task reviewer (./task-reviewer-prompt.md)" [shape=box];
+-        "Spec ✅ and quality approved?" [shape=diamond];
++        "Implementer runs task review and fix rounds 1-3, hands back once" [shape=box];
++        "Hand-back: review clean?" [shape=diamond];
++        "Migration, stored shape or shared state?" [shape=diamond];
++        "Controller dispatches its own task review (./task-reviewer-prompt.md)" [shape=box];
++        "Controller review clean?" [shape=diamond];
+         "Fix loop: read references/fix-loop.md before every round" [shape=box];
+         "Append completion to ledger, mark todo complete" [shape=box];
+     }
+@@ -85,10 +88,15 @@
+     "Implementer asks questions?" -> "Answer questions, provide context" [label="yes"];
+     "Answer questions, provide context" -> "Implementer implements, tests, commits, self-reviews";
+     "Implementer asks questions?" -> "Implementer implements, tests, commits, self-reviews" [label="no"];
+-    "Implementer implements, tests, commits, self-reviews" -> "Generate review package, dispatch task reviewer (./task-reviewer-prompt.md)";
+-    "Generate review package, dispatch task reviewer (./task-reviewer-prompt.md)" -> "Spec ✅ and quality approved?";
+-    "Spec ✅ and quality approved?" -> "Append completion to ledger, mark todo complete" [label="yes"];
+-    "Spec ✅ and quality approved?" -> "Fix loop: read references/fix-loop.md before every round" [label="no"];
++    "Implementer implements, tests, commits, self-reviews" -> "Implementer runs task review and fix rounds 1-3, hands back once";
++    "Implementer runs task review and fix rounds 1-3, hands back once" -> "Hand-back: review clean?";
++    "Hand-back: review clean?" -> "Migration, stored shape or shared state?" [label="yes"];
++    "Hand-back: review clean?" -> "Fix loop: read references/fix-loop.md before every round" [label="no - REVIEW_OPEN"];
++    "Migration, stored shape or shared state?" -> "Append completion to ledger, mark todo complete" [label="no"];
++    "Migration, stored shape or shared state?" -> "Controller dispatches its own task review (./task-reviewer-prompt.md)" [label="yes"];
++    "Controller dispatches its own task review (./task-reviewer-prompt.md)" -> "Controller review clean?";
++    "Controller review clean?" -> "Append completion to ledger, mark todo complete" [label="yes"];
++    "Controller review clean?" -> "Fix loop: read references/fix-loop.md before every round" [label="no"];
+     "Fix loop: read references/fix-loop.md before every round" -> "Append completion to ledger, mark todo complete" [label="addressed, or parked at the cap"];
+     "Append completion to ledger, mark todo complete" -> "More tasks remain?";
+     "More tasks remain?" -> "Dispatch implementer subagent (./implementer-prompt.md)" [label="yes"];
+@@ -121,6 +129,8 @@
+   else: it says whose ledger it is and where to resume.
+ - Create the ledger with its identity as the first line:
+   `# SDD ledger — plan: <plan file path>`.
++- Before each dispatch or resume, append
++  `Task <N>: dispatch <role> (base <head7>)` to the ledger.
+ - The ledger is your recovery map: the commits it names exist in git even
+   when your context no longer remembers creating them. After compaction,
+   trust the ledger and `git log` over your own recollection.
+@@ -152,7 +162,9 @@
+ **Review tasks**: choose the model with the same judgment, scaled to the
+ diff's size, complexity, and risk. A small mechanical diff does not need the
+ most capable model; a subtle concurrency change does. Scoped re-reviews of
+-small fix diffs take a cheap-to-mid tier.
++small fix diffs take a cheap-to-mid tier. Name the reviewer model in the
++implementer dispatch: the implementer dispatches its task reviewer and its
++re-reviews on that model.
+ 
+ **Fix-loop escalation (rounds 4-5)**: use a model at least one tier above
+ the implementer that got stuck.
+@@ -210,38 +222,45 @@
+   first — it is your requirements, with the exact values to use verbatim";
+   (3) interfaces and decisions from earlier tasks that the brief cannot
+   know; (4) your resolution of any ambiguity you noticed in the brief;
+-  (5) the report-file path and report contract. Exact values (numbers,
++  (5) the report-file path and report contract; (6) the inputs for its task
++  review: BASE, the plan file path (for the scripts only), this skill's
++  directory, the reviewer model, and the global constraints block
++  (section 3). Exact values (numbers,
+   magic strings, signatures, test cases) appear only in the brief. Never
+   make a subagent read the whole plan file.
+ - **Report file:** name the implementer's report file after the brief
+-  (brief `…/task-N-brief.md` → report `…/task-N-report.md`) and put it in
+-  the dispatch prompt. The implementer writes the full report there and
+-  returns only status, commits, a one-line test summary, and concerns.
++  (brief `…/task-N-brief.md` → report `…/task-N-report.md`, review
++  `…/task-N-review.md`) and put both in the dispatch prompt. The task
++  reviewer and the re-reviewers write their verdicts to the review file. The implementer writes the full report there, every
++  review round included, and returns the short hand-back contract once.
+ - A dispatch prompt describes one task, not the session's history. Do not
+   paste accumulated prior-task summaries ("state after Tasks 1-3") into
+   later dispatches — a real session's dispatch hit 42k chars of which 99%
+   was pasted history. A fresh subagent needs its task, the interfaces it
+   touches, and the global constraints. Nothing else.
+-- The dispatch carries the no-subagents contract (it is in the
+-  implementer template): the implementer never dispatches subagents —
+-  not helpers, and never a reviewer. Review arrives from you, after the
+-  report. In real sessions, every reviewer a worker spawned duplicated
+-  the task review the controller dispatched anyway — a full extra
+-  review seat per task.
++- The implementer runs the task review and fix rounds 1-3 itself (it is
++  in the implementer template). It dispatches a fresh task reviewer and
++  scoped re-reviewers, and it fixes their findings. It never dispatches a
++  helper to implement part of the task. Dispatch it as a general-purpose
++  subagent: it needs the Agent tool to dispatch its reviewers. Each hand-back
++  wakes you at full context, so one hand-back per task keeps the review
++  rounds out of your context.
+ - If an earlier task parked a finding in the area this task touches, carry
+   a pointer to that ledger entry in the dispatch.
+-- Record the implementer's agent identity from the dispatch result —
+-  fix-loop rounds 1-3 resume this agent.
++- Record the implementer's agent identity from the dispatch result. You
++  resume it only to answer a question or to carry a ruling (section 4).
+ - Never dispatch multiple implementation subagents in parallel (conflicts).
+ 
+ Template: [implementer-prompt.md](implementer-prompt.md)
+ 
+ ### 2. Handle the report
+ 
+-Implementer subagents report one of four statuses. Handle each appropriately:
++Implementer subagents report one of five statuses. Handle each appropriately:
+ 
+-**DONE:** Generate the review package (`bash scripts/review-package PLAN_FILE BASE HEAD` by its absolute path, from the working tree you're executing in — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
++**DONE:** The implementer's last task review gave spec ✅ and task quality Approved, with no open Critical or Important finding. Read the review file before you mark the task complete. Its last verdicts must agree with the hand-back. If the file is missing or disagrees, treat the hand-back as `Task review: not run`. If the hand-back says `Task review: not run`, follow the last three sentences of this paragraph and stop here. Copy its round lines and its Minor findings to the ledger in one message. Resolve its ⚠️ items (section 3). If the task adds or changes a migration, a stored shape or shared state, dispatch your own task review (section 3), unless a small-change rule exempts it (section 3). Else complete the task (section 5). If the hand-back says `Task review: not run`, dispatch the task review yourself (section 3). Then run rounds 1-3 as the implementer would: resume it with SendMessage and the open findings, and dispatch each scoped re-review yourself. Rounds 4-5 follow as usual (section 4).
+ 
++**REVIEW_OPEN:** Findings stay open after the implementer's round 3, or a finding needs a ruling (plan-mandated, or in conflict with the plan text). Go to the fix loop (section 4). Read the report file only when the hand-back does not give you enough to act.
++
+ **Any other status** (DONE_WITH_CONCERNS, NEEDS_CONTEXT, BLOCKED): read
+ [references/handling-reports.md](references/handling-reports.md) and follow
+ it, every time you get one.
+@@ -253,11 +272,24 @@
+ ### 3. Review the task
+ 
+ Per-task reviews are task-scoped gates. The broad review happens once, at the
+-final whole-branch review. Never skip the task review, and never accept a
+-report missing either verdict — spec compliance AND task quality are both
++final whole-branch review. Never skip the task review (the implementer's
++review is the task review), and never accept a hand-back missing either verdict — spec compliance AND task quality are both
+ required. Implementer self-review never replaces the task review; both are
+ needed.
+ 
++The implementer runs the task review: after its commit, it dispatches a
++fresh task reviewer against its own diff. The rules below go to it through
++the implementer template and your dispatch.
++
++You dispatch a task review yourself only for a task that adds or changes a
++migration, a stored shape (a persisted format that saved data or deployed
++readers depend on), or shared state (state that other tasks, processes or
++sessions read or write). Do it after the implementer hands back DONE. Its
++findings go to the controller rounds (section 4). Follow the rules below
++for that review too. Your human partner's instructions can exempt a small
++change from your own task review. Then the implementer's review is the task
++review: ledger `Ruling: no controller task review — <the rule> — <cost>`.
++
+ - Hand the reviewer its diff as a file: run this skill's
+   `bash scripts/review-package PLAN_FILE BASE HEAD` by its absolute path, from
+   the working tree you're executing in, and pass the reviewer the file path
+@@ -268,8 +300,8 @@
+   call. Use the BASE you recorded before dispatching the implementer —
+   never `HEAD~1`, which silently truncates multi-commit tasks. Never
+   dispatch a task reviewer without a diff file.
+-- **Reviewer inputs:** the task reviewer gets three paths — the same brief
+-  file, the report file, and the review package — plus the global
++- **Reviewer inputs:** the task reviewer gets four paths — the same brief
++  file, the report file, the review file, and the review package — plus the global
+   constraints that bind the task.
+ - The global-constraints block you hand the reviewer is its attention
+   lens. Copy the binding requirements verbatim from the plan's Global
+@@ -299,6 +331,9 @@
+ The loop triggers when the review reports spec ❌, any Critical or Important
+ finding, or a ⚠️ item you confirmed as a real gap.
+ 
++Rounds 1-3 run inside the implementer, before it hands back. Rounds 4-5 are
++yours. The cap is five rounds per task in total.
++
+ When it triggers, read [references/fix-loop.md](references/fix-loop.md) and
+ follow it. Read it again before every round, even if you read it earlier in
+ this session: it holds the round cap, the breaker, and the ledger line each
+@@ -329,11 +364,12 @@
+ | Excuse | Reality |
+ |--------|---------|
+ | "Close enough on spec compliance" | Reviewer found spec gaps = not done. Fix or hit the cap and adjudicate — those are the only exits. |
+-| "I'll fix it myself, dispatching is overhead" | Controller fixes pollute your context and skip review. Resume the implementer. |
++| "I'll fix it myself, dispatching is overhead" | Controller fixes pollute your context and skip review. Dispatch a fix round. |
+ | "One more round will converge" | Past the cap, rounds don't converge — the failure is structural. Adjudicate and route. |
+ | "The reviewer will just find something new anyway" | Scoped re-reviews verify fixes; they cannot wander. New findings on untouched code go to the ledger, not the loop. |
+ | "This finding is obviously wrong, I'll drop it" | You adjudicate only at the cap, and every ruling is a ledger entry. Silent discards are forbidden. |
+ | "The fix was small, skip the re-review" | Unreviewed fixes are how regressions land. Every round ends with a scoped re-review. |
+ | "Reviews slow the loop down" | The loop without reviews is just unverified churn. Reviews are the loop's brakes and steering. |
+ | "Ledger bookkeeping is overhead" | The ledger is what survives compaction. Controllers without one have re-dispatched entire completed task sequences. |
+-| "The implementer spawned its own reviewer — free extra assurance" | It's a duplicate seat reviewing the same diff; the task review is the gate. A worker-spawned reviewer is a defect to flag, not rigor. |
++| "I'll have the implementer hand back after each review round so I can watch" | Each hand-back wakes you at full context. The implementer runs rounds 1-3 and hands back once; the report file holds every round. |
++| "The implementer spawned a helper to write part of the task" | An implementer dispatches reviewers only. A helper is a defect to flag. |
+--- skills/subagent-driven-development/task-reviewer-prompt.md
++++ skills/subagent-driven-development/task-reviewer-prompt.md
+@@ -1,6 +1,8 @@
+ # Task Reviewer Prompt Template
+ 
+-Use this template when dispatching a task reviewer subagent. The reviewer
++Use this template when dispatching a task reviewer subagent. The implementer
++dispatches it after its commit; the controller dispatches it only for a
++migration, a stored shape or shared state. The reviewer
+ reads the task's diff once and returns two verdicts: spec compliance and
+ code quality.
+ 
+@@ -137,7 +139,8 @@
+     "yes." A tight report that cites lines gives the controller everything
+     it needs.
+ 
+-    Your final message is the report itself: begin directly with the
++    Write your report to [REVIEW_FILE] before you finish. Your final
++    message is the same report: begin directly with the
+     spec-compliance verdict. Every line is a verdict, a finding with
+     file:line, or a check you ran — no preamble, no process narration,
+     no closing summary.
+@@ -200,7 +203,9 @@
+   report to
+ - `[BASE_SHA]` — commit before this task
+ - `[HEAD_SHA]` — current commit
+-- `[DIFF_FILE]` — REQUIRED: the path the controller wrote the review
++- `[REVIEW_FILE]` — REQUIRED: the file you write your report to
++  (`task-N-review.md`, named after the brief); the controller reads it
++- `[DIFF_FILE]` — REQUIRED: the path the dispatcher wrote the review
+   package to (`bash scripts/review-package PLAN_FILE BASE HEAD`, run by its
+   absolute path, from the working tree you're executing in, prints the unique
+   path it wrote; the package never enters the controller's context)

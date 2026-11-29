@@ -1,0 +1,303 @@
+# plugin: ecc@ecc
+--- scripts/hooks/session-end.js
++++ scripts/hooks/session-end.js
+@@ -73,6 +73,32 @@
+   }
+ }
+ 
++const TRANSCRIPT_CHUNK_BYTES = 1024 * 1024;
++
++// Calls onLine for each line without loading the whole file; throws on read failure.
++function forEachTranscriptLine(filePath, onLine) {
++  const fd = fs.openSync(filePath, 'r');
++  try {
++    const chunk = Buffer.allocUnsafe(TRANSCRIPT_CHUNK_BYTES);
++    let carry = [];
++    let bytes;
++    while ((bytes = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) {
++      let start = 0;
++      let nl;
++      while ((nl = chunk.indexOf(0x0a, start)) !== -1 && nl < bytes) {
++        carry.push(Buffer.from(chunk.subarray(start, nl)));
++        onLine(Buffer.concat(carry).toString('utf8'));
++        carry = [];
++        start = nl + 1;
++      }
++      if (start < bytes) carry.push(Buffer.from(chunk.subarray(start, bytes)));
++    }
++    if (carry.length) onLine(Buffer.concat(carry).toString('utf8'));
++  } finally {
++    fs.closeSync(fd);
++  }
++}
++
+ /**
+  * Extract a meaningful summary from the session transcript.
+  * Reads the JSONL transcript and pulls out key information:
+@@ -81,23 +107,26 @@
+  * - Files modified
+  */
+ function extractSessionSummary(transcriptPath) {
+-  const content = readFile(transcriptPath);
+-  if (!content) return null;
+-
+-  const lines = content.split('\n').filter(Boolean);
+   const tally = { userMessages: [], toolsUsed: new Set(), filesModified: new Set() };
+   let parseErrors = 0;
++  let lineCount = 0;
+ 
+-  for (const line of lines) {
+-    try {
+-      collectEntry(JSON.parse(line), tally);
+-    } catch {
+-      parseErrors++;
+-    }
++  try {
++    forEachTranscriptLine(transcriptPath, line => {
++      if (!line) return;
++      lineCount++;
++      try {
++        collectEntry(JSON.parse(line), tally);
++      } catch {
++        parseErrors++;
++      }
++    });
++  } catch {
++    return null;
+   }
+ 
+   if (parseErrors > 0) {
+-    log(`[SessionEnd] Skipped ${parseErrors}/${lines.length} unparseable transcript lines`);
++    log(`[SessionEnd] Skipped ${parseErrors}/${lineCount} unparseable transcript lines`);
+   }
+ 
+   if (tally.userMessages.length === 0) return null;
+--- scripts/hooks/cost-tracker.js
++++ scripts/hooks/cost-tracker.js
+@@ -136,6 +136,32 @@
+   };
+ }
+ 
++const TRANSCRIPT_CHUNK_BYTES = 1024 * 1024;
++
++// Calls onLine for each line without loading the whole file; throws on read failure.
++function forEachTranscriptLine(filePath, onLine) {
++  const fd = fs.openSync(filePath, 'r');
++  try {
++    const chunk = Buffer.allocUnsafe(TRANSCRIPT_CHUNK_BYTES);
++    let carry = [];
++    let bytes;
++    while ((bytes = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) {
++      let start = 0;
++      let nl;
++      while ((nl = chunk.indexOf(0x0a, start)) !== -1 && nl < bytes) {
++        carry.push(Buffer.from(chunk.subarray(start, nl)));
++        onLine(Buffer.concat(carry).toString('utf8'));
++        carry = [];
++        start = nl + 1;
++      }
++      if (start < bytes) carry.push(Buffer.from(chunk.subarray(start, bytes)));
++    }
++    if (carry.length) onLine(Buffer.concat(carry).toString('utf8'));
++  } finally {
++    fs.closeSync(fd);
++  }
++}
++
+ /**
+  * Scan the session JSONL and sum token usage across all assistant turns.
+  * Returns { inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens, model }
+@@ -149,25 +175,18 @@
+  * counted once per message.id, keeping the last line seen for each id.
+  */
+ function sumUsageFromTranscript(transcriptPath) {
+-  let content;
+-  try {
+-    content = fs.readFileSync(transcriptPath, 'utf8');
+-  } catch {
+-    return null;
+-  }
+-
+   const usageById = new Map();
+   let syntheticKey = 0;
+   let model = 'unknown';
+ 
+-  for (const line of content.split('\n')) {
+-    if (!line.trim()) continue;
++  const onLine = line => {
++    if (!line.trim()) return;
+     let entry;
+-    try { entry = JSON.parse(line); } catch { continue; }
++    try { entry = JSON.parse(line); } catch { return; }
+ 
+-    if (entry.type !== 'assistant') continue;
++    if (entry.type !== 'assistant') return;
+     const msg = entry.message;
+-    if (!msg || !msg.usage) continue;
++    if (!msg || !msg.usage) return;
+ 
+     // Lines without a message.id (older transcript shapes) keep the previous
+     // per-line behavior via a synthetic key.
+@@ -181,6 +200,12 @@
+     usageById.set(key, { usage: msg.usage, model: requestModel });
+ 
+     if (msg.model && msg.model !== 'unknown') model = msg.model;
++  };
++
++  try {
++    forEachTranscriptLine(transcriptPath, onLine);
++  } catch {
++    return null;
+   }
+ 
+   let inputTokens = 0;
+--- scripts/hooks/evaluate-session.js
++++ scripts/hooks/evaluate-session.js
+@@ -18,10 +18,51 @@
+   getLearnedSkillsDir,
+   ensureDir,
+   readFile,
+-  countInFile,
+   log
+ } = require('../lib/utils');
+ 
++const TRANSCRIPT_CHUNK_BYTES = 1024 * 1024;
++
++// Calls onLine for each line without loading the whole file; throws on read failure.
++function forEachTranscriptLine(filePath, onLine) {
++  const fd = fs.openSync(filePath, 'r');
++  try {
++    const chunk = Buffer.allocUnsafe(TRANSCRIPT_CHUNK_BYTES);
++    let carry = [];
++    let bytes;
++    while ((bytes = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) {
++      let start = 0;
++      let nl;
++      while ((nl = chunk.indexOf(0x0a, start)) !== -1 && nl < bytes) {
++        carry.push(Buffer.from(chunk.subarray(start, nl)));
++        onLine(Buffer.concat(carry).toString('utf8'));
++        carry = [];
++        start = nl + 1;
++      }
++      if (start < bytes) carry.push(Buffer.from(chunk.subarray(start, bytes)));
++    }
++    if (carry.length) onLine(Buffer.concat(carry).toString('utf8'));
++  } finally {
++    fs.closeSync(fd);
++  }
++}
++
++// Same count as countInFile(path, USER_MESSAGE_PATTERN), one line at a time.
++const USER_MESSAGE_PATTERN = /"type"\s*:\s*"user"/g;
++
++function countUserMessages(transcriptPath) {
++  let count = 0;
++  try {
++    forEachTranscriptLine(transcriptPath, line => {
++      const matches = line.match(USER_MESSAGE_PATTERN);
++      if (matches) count += matches.length;
++    });
++  } catch {
++    return 0;
++  }
++  return count;
++}
++
+ // Read hook input from stdin (Claude Code provides transcript_path via stdin JSON)
+ const MAX_STDIN = 1024 * 1024;
+ let stdinData = '';
+@@ -84,7 +125,7 @@
+   }
+ 
+   // Count user messages in session (allow optional whitespace around colon)
+-  const messageCount = countInFile(transcriptPath, /"type"\s*:\s*"user"/g);
++  const messageCount = countUserMessages(transcriptPath);
+ 
+   // Skip short sessions
+   if (messageCount < minSessionLength) {
+--- scripts/lib/llm-summary.js
++++ scripts/lib/llm-summary.js
+@@ -30,22 +30,45 @@
+   return Number.isFinite(raw) && raw > 0 && raw <= 100 ? raw : 20;
+ }
+ 
++const TRANSCRIPT_CHUNK_BYTES = 1024 * 1024;
++
++// Calls onLine for each line without loading the whole file; throws on read failure.
++function forEachTranscriptLine(filePath, onLine) {
++  const fd = fs.openSync(filePath, 'r');
++  try {
++    const chunk = Buffer.allocUnsafe(TRANSCRIPT_CHUNK_BYTES);
++    let carry = [];
++    let bytes;
++    while ((bytes = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) {
++      let start = 0;
++      let nl;
++      while ((nl = chunk.indexOf(0x0a, start)) !== -1 && nl < bytes) {
++        carry.push(Buffer.from(chunk.subarray(start, nl)));
++        onLine(Buffer.concat(carry).toString('utf8'));
++        carry = [];
++        start = nl + 1;
++      }
++      if (start < bytes) carry.push(Buffer.from(chunk.subarray(start, bytes)));
++    }
++    if (carry.length) onLine(Buffer.concat(carry).toString('utf8'));
++  } finally {
++    fs.closeSync(fd);
++  }
++}
++
+ /**
+  * Extract the last MAX_TURNS user+assistant turns from a JSONL transcript.
+  * Returns null when the transcript is missing or has no parseable turns.
+  */
+ function extractConversationText(transcriptPath) {
+-  let content;
+-  try {
+-    content = fs.readFileSync(transcriptPath, 'utf8');
+-  } catch {
+-    return null;
+-  }
+-
+-  const lines = content.split('\n').filter(Boolean);
+   const turns = [];
++  const pushTurn = turn => {
++    turns.push(turn);
++    if (turns.length > MAX_TURNS) turns.shift();
++  };
+ 
+-  for (const line of lines) {
++  const onLine = line => {
++    if (!line) return;
+     try {
+       const entry = JSON.parse(line);
+       const isUser = entry.type === 'user' || entry.message?.role === 'user';
+@@ -64,7 +87,7 @@
+               : '';
+         const cleaned = text.replace(/\n+/g, ' ').trim();
+         if (cleaned) {
+-          turns.push({ role: 'User', text: cleaned.slice(0, 400) });
++          pushTurn({ role: 'User', text: cleaned.slice(0, 400) });
+         }
+       }
+ 
+@@ -76,12 +99,18 @@
+           .replace(/\n+/g, ' ')
+           .trim();
+         if (textParts) {
+-          turns.push({ role: 'Claude', text: textParts.slice(0, 600) });
++          pushTurn({ role: 'Claude', text: textParts.slice(0, 600) });
+         }
+       }
+     } catch {
+       // Skip unparseable lines
+     }
++  };
++
++  try {
++    forEachTranscriptLine(transcriptPath, onLine);
++  } catch {
++    return null;
+   }
+ 
+   if (turns.length === 0) return null;
