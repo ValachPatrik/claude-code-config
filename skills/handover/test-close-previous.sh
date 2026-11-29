@@ -81,7 +81,8 @@ PY
 # mkstate <stopAt offset from now> <promptAt offset> [background json] [extra fields json]
 mkstate() {
   mkdir -p "$SESSION_STATE_DIR"
-  python3 -I - "$SESSION_STATE_DIR/$sid.json" "$now" "$1" "$2" "${3:-[]}" "${4:-{\}}" <<'PY'
+  local extra=${4:-}; [ -n "$extra" ] || extra='{}'
+  python3 -I - "$SESSION_STATE_DIR/$sid.json" "$now" "$1" "$2" "${3:-[]}" "$extra" <<'PY'
 import json, sys
 p, now, so, po, bg, extra = sys.argv[1:7]
 r = {"stopAt": float(now) + float(so), "promptAt": float(now) + float(po), "background": json.loads(bg)}
