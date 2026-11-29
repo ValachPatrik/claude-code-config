@@ -52,7 +52,9 @@ bash -c 'trap "" TERM; while :; do sleep 0.1; done' &
 stubborn=$!
 sleep 0.2
 CLAUDE_PID=$stubborn CLAUDE_CODE_SESSION_ID=sess-123 ITERM_SESSION_ID="w0t1p0:ABC-123" "$here/restart.sh" >/dev/null 2>&1
-sleep 4
+# Wait for the watcher to give up; a slow machine needs more than RESTART_WAIT.
+for _ in $(seq 150); do pgrep -f "restart.sh --watch $stubborn" >/dev/null || break; sleep 0.1; done
+check "the watcher gave up on the stubborn process" '! pgrep -f "restart.sh --watch $stubborn" >/dev/null'
 check "a process that ignores TERM is not killed hard" 'kill -0 $stubborn 2>/dev/null'
 check "a process that does not exit gets no typed command" '[ ! -e "$work/args" ]'
 kill -9 $stubborn 2>/dev/null
