@@ -1,0 +1,421 @@
+{
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "allow": [
+      "Bash(git -C */.worktrees/* push --force-with-lease=*)"
+    ],
+    "deny": [
+      "Bash(git -C * push * --force)",
+      "Bash(git -C * push * --force *)",
+      "Bash(git -C * push * -f)",
+      "Bash(git -C * push * -f *)",
+      "Bash(git -C * push * main)",
+      "Bash(git -C * push * main *)",
+      "Bash(git -C * push * main:*)",
+      "Bash(git -C * push * *:main)",
+      "Bash(git -C * push * release*)",
+      "Bash(git push * release*)",
+      "Bash(git push release*)",
+      "Bash(gh pr create * --base release*)",
+      "Bash(gh pr create * -B release*)"
+    ],
+    "defaultMode": "auto"
+  },
+  "model": "opus[1m]",
+  "disableClaudeAiConnectors": true,
+  "allowedHttpHookUrls": [
+    "http://127.0.0.1:47800/*"
+  ],
+  "httpHookAllowedEnvVars": [
+    "TMPDIR",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SESSION_KIND"
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Agent|Monitor|mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/skill",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/bash",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/bash-monitor",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/ask",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/agent",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__linear__save_issue",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/linear",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Monitor",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/pre/env",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/prompt",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ]
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/tab_name.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/post/all",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "Skill|Read",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47800/post/skill-read",
+            "timeout": 10,
+            "headers": {
+              "X-Claude-Hook": "1",
+              "X-Env-Tmpdir": "$TMPDIR",
+              "X-Env-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT",
+              "X-Env-Session-Kind": "$CLAUDE_CODE_SESSION_KIND"
+            },
+            "allowedEnvVars": [
+              "TMPDIR",
+              "CLAUDE_CODE_ENTRYPOINT",
+              "CLAUDE_CODE_SESSION_KIND"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/sync-config.sh",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/sync-config.sh",
+            "timeout": 60,
+            "async": true
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/stop_ask_gate.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/guess_claim_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/skill-gate.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/apply-patches.sh",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/project_notes.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session_count_warn.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/tab_name.py",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/sync-config.sh",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/sync-config.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/sync-config.sh",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ]
+  },
+  "worktree": {
+    "baseRef": "fresh"
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true,
+    "mattpocock-skills@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": false,
+    "claude-code-setup@claude-plugins-official": false,
+    "cache-tax@claude-code-mods": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-code-mods": {
+      "source": {
+        "source": "github",
+        "repo": "karanb192/claude-code-mods"
+      },
+      "autoUpdate": false
+    },
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      },
+      "autoUpdate": false
+    }
+  },
+  "dialogExpiry": "never",
+  "pluginConfigs": {
+    "cache-tax@claude-code-mods": {
+      "options": {
+        "autoWarm": "on"
+      }
+    }
+  },
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "editorMode": "normal",
+  "switchModelsOnFlag": false,
+  "remoteControlAtStartup": true,
+  "inputNeededNotifEnabled": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(terraform apply:*)",
+      "Bash(kubectl delete:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(gh run rerun:*)"
+    ],
+    "environment": [
+      "**Organization**: <your org> (github.com/<your-org>) for ~/<work-repo>.",
+      "**Source control**: github.com/<your-org>/<work-repo> and its remotes only",
+      "**Secrets management**: <where secrets live>; env files are gitignored and never committed",
+      "**Default / protected branches**: main; PR only, never a direct push to main",
+      "**Sensitive remote targets**: any host, database or cloud resource whose name carries `prod` or `production`",
+      "**routine under ~/<work-repo>/ prefix**: reading code and docs, linters and tests, ordinary git branch/commit/PR work off main",
+      "**not routine under ~/<work-repo>/ prefix**: pushing to main, triggering deploy workflows, migrations against a live database, secret-store writes"
+    ]
+  },
+  "tui": "fullscreen"
+}

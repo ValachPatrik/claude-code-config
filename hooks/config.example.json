@@ -1,0 +1,296 @@
+{
+  "heavy_job_gate": {
+    "tools": [
+      {
+        "kind": "test",
+        "program": "pytest|py\\.test|jest|vitest|mocha|rspec|phpunit"
+      },
+      {
+        "kind": "test",
+        "program": "go|cargo|dotnet|mvnw?|gradlew?",
+        "sub": [
+          "test"
+        ]
+      },
+      {
+        "kind": "typecheck",
+        "program": "tsc|mypy|pyright"
+      },
+      {
+        "kind": "typecheck",
+        "program": "cargo",
+        "sub": [
+          "check"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "next",
+        "sub": [
+          "dev",
+          "start"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "webpack",
+        "sub": [
+          "serve"
+        ]
+      },
+      {
+        "kind": "build",
+        "program": "next|vite",
+        "sub": [
+          "build"
+        ]
+      },
+      {
+        "kind": "build",
+        "program": "webpack"
+      },
+      {
+        "kind": "build",
+        "program": "go|cargo",
+        "sub": [
+          "build"
+        ]
+      },
+      {
+        "kind": "build",
+        "program": "mvnw?",
+        "sub": [
+          "package"
+        ]
+      },
+      {
+        "kind": "build",
+        "program": "gradlew?",
+        "sub": [
+          "build"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "uvicorn|gunicorn|vite"
+      },
+      {
+        "kind": "server",
+        "program": "flask",
+        "sub": [
+          "run"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "manage\\.py",
+        "sub": [
+          "runserver"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "rails",
+        "sub": [
+          "server",
+          "s"
+        ]
+      },
+      {
+        "kind": "server",
+        "program": "go|cargo",
+        "sub": [
+          "run"
+        ]
+      },
+      {
+        "kind": "exclusive",
+        "program": "bulk-import"
+      },
+      {
+        "kind": "vm",
+        "program": "vmctl",
+        "sub": [
+          "start"
+        ]
+      }
+    ],
+    "light_flags": [
+      "--version",
+      "--help",
+      "-h",
+      "--collect-only",
+      "--list-tests"
+    ],
+    "named_files": [
+      {
+        "tool": "rspec",
+        "pattern": "_spec\\.rb$",
+        "value_options": [
+          "-e",
+          "--tag",
+          "--format"
+        ],
+        "wide_flags": [
+          "--only-failures"
+        ],
+        "wide_prefixes": []
+      },
+      {
+        "tool": "go",
+        "pattern": "_test\\.go$",
+        "value_options": [
+          "-run",
+          "-tags"
+        ],
+        "wide_flags": [
+          "./..."
+        ]
+      }
+    ],
+    "worker_caps": [
+      {
+        "tool": "mocha",
+        "flag": "--parallel-jobs",
+        "max": 4,
+        "max_percent": 40,
+        "label": "mocha",
+        "hint": "--parallel-jobs=4"
+      }
+    ],
+    "merged_job": {
+      "tool": "mocha",
+      "scripts": false,
+      "process": "/node_modules/mocha-worker/"
+    },
+    "container_scripts": [],
+    "serve_script": "serve.sh",
+    "serve_dirs": {
+      "web": "server"
+    },
+    "db_probe": {
+      "command": "nc -z 127.0.0.1 {port} || { echo \"The test database on port {port} is down\" >&2; exit 125; }",
+      "note": "The gate added a check that the test database answers on port {port}; exit 125 means it is down. Keep the line when you send the call again."
+    }
+  },
+  "heavy_queue": {
+    "start_peaks": {
+      "test": [
+        1500,
+        300,
+        2
+      ]
+    },
+    "repo_peaks": [
+      {
+        "marker": "app/src",
+        "kind": "test",
+        "peak": [
+          700,
+          270,
+          1
+        ]
+      }
+    ]
+  },
+  "vm_ondemand": {
+    "start_command": [
+      "vmctl",
+      "start",
+      "--cpu",
+      "{cpu}",
+      "--memory",
+      "{memory_gb}"
+    ],
+    "stop_command": [
+      "vmctl",
+      "stop"
+    ],
+    "status_command": [
+      "vmctl",
+      "status"
+    ],
+    "ready_command": [
+      "enginectl",
+      "info"
+    ],
+    "list_command": [
+      "enginectl",
+      "ps",
+      "--format",
+      "{{.Names}}"
+    ],
+    "cpu": "2",
+    "memory_gb": "4",
+    "port": 0,
+    "env_marker": "TEST_DB_URL",
+    "db_clients": [],
+    "db_mark": "db"
+  },
+  "stale_serve_reaper": {
+    "server_patterns": [
+      "\\buvicorn",
+      "\\bgunicorn",
+      "\\bhypercorn",
+      "\\bflask\\s+run\\b",
+      "\\brunserver\\b",
+      "\\brails\\s+server\\b",
+      "\\bvite\\b",
+      "\\bwebpack(?:-dev-server|\\s+serve)\\b",
+      "\\bnext\\s+(?:dev|start)\\b",
+      "\\bnext-server\\b",
+      "next/dist/server/lib/start-server"
+    ],
+    "wrapper_patterns": [
+      "\\b(?:npm|yarn|bun)\\s+(?:run\\s+)?dev\\b"
+    ],
+    "protected_ports": [],
+    "not_server_programs": [
+      "ssh",
+      "claude",
+      "zsh",
+      "bash",
+      "sh",
+      "dash",
+      "login",
+      "launchd"
+    ]
+  },
+  "push_deps_gate": {
+    "app_dir": "",
+    "deps_dir": "",
+    "install_command": "",
+    "manifest_file": "",
+    "hook_marker": ""
+  },
+  "root_checkout_guard": {
+    "server_commands": [
+      "serve.sh",
+      "uvicorn",
+      "gunicorn",
+      "hypercorn",
+      "vite"
+    ],
+    "server_modules": [
+      "uvicorn",
+      "gunicorn",
+      "hypercorn"
+    ]
+  },
+  "prod_db_guard": {
+    "env_subdirs": []
+  },
+  "skill-gate": {
+    "heavy_patterns": [
+      "^(pytest|jest|vitest|mocha|rspec|phpunit)\\b",
+      "^(python3?\\s+-m\\s+pytest|(poetry|uv)\\s+run\\s+pytest)\\b",
+      "^(npm|yarn|bun)\\s+(run\\s+)?(test|build)\\b",
+      "^(go|cargo|dotnet|mvn|gradle)\\s+(test|build|package)\\b",
+      "^(docker\\s+(run|build)|docker-compose)\\b"
+    ],
+    "serve_patterns": [
+      "^(uvicorn|gunicorn|flask\\s+run|rails\\s+server|vite)\\b",
+      "^(npm|yarn|bun)\\s+(run\\s+)?(dev|start)\\b"
+    ]
+  }
+}

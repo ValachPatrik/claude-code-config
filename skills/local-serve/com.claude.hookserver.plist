@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd does not expand $HOME: replace YOUR_USER with your user name. Create ~/.claude/state first. Install: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.claude.hookserver.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.claude.hookserver</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/python3</string>
+    <string>-I</string>
+    <string>/Users/YOUR_USER/.claude/hooks/hookserver.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/Users/YOUR_USER/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>1</integer>
+  <key>StandardOutPath</key><string>/Users/YOUR_USER/.claude/state/hookserver.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOUR_USER/.claude/state/hookserver.log</string>
+</dict>
+</plist>
